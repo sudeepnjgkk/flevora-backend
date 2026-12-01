@@ -4,6 +4,10 @@
     {
       "path": "/api/push-dispatcher",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/scheduled-publisher",
+      "schedule": "0 1 * * *"
     }
   ]
 }
