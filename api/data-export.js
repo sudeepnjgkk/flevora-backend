@@ -46,8 +46,8 @@ function buildZipBuffer(files) {
     const local = Buffer.alloc(30 + nameBuf.length);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0x0800, 6); // UTF-8
-    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(8, 8);
     local.writeUInt16LE(0, 10);
     local.writeUInt16LE(0, 12);
     local.writeUInt32LE(crc, 14);
@@ -218,6 +218,30 @@ async function collectExportData(adminDb, FieldValue, exportId, uid) {
       chunks.push({ name: 'content/scheduled-content.json', data: scheduled });
       counts.scheduled = scheduled.length;
     }
+        if (cats.has('interactions')) {
+      const likedSnap = await adminDb.collection('posts').where('likes', 'array-contains', uid).limit(100).get();
+      const likedIds = likedSnap.docs.map((d) => ({ postId: d.id, uid: d.data()?.uid || '', mediaType: d.data()?.mediaType || 'image' }));
+      chunks.push({
+        name: 'interactions/interactions.json',
+        data: {
+          savedPostIds: uData.savedPosts || [],
+          likedPosts: likedIds,
+        },
+      });
+      counts.interactions = (uData.savedPosts?.length || 0) + likedIds.length;
+    }
+
+    if (cats.has('creator')) {
+      chunks.push({
+        name: 'creator/creator-settings.json',
+        data: {
+          accountType: uData.accountType || 'personal',
+          isProfessional: Boolean(uData.isProfessional),
+          category: uData.category || '',
+          showCategoryOnProfile: uData.showCategoryOnProfile !== false,
+        },
+      });
+    }
 
     if (cats.has('relationships')) {
       const cfSnap = await adminDb.collection('users').doc(uid).collection('closeFriends').limit(200).get();
@@ -323,7 +347,6 @@ async function collectExportData(adminDb, FieldValue, exportId, uid) {
 module.exports = async function handler(req, res) {
   const { adminDb, FieldValue } = getAdmin();
 
-  // Signed short-lived ZIP download stream
   if (req.method === 'GET' && req.query?.action === 'download') {
     const id = String(req.query.id || '').trim();
     const uid = String(req.query.uid || '').trim();
@@ -462,4 +485,3 @@ module.exports = async function handler(req, res) {
 
   return res.status(400).json({ error: 'Unsupported action.' });
 };
-        
