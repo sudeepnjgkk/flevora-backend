@@ -157,6 +157,21 @@ async function publishSingleItem(adminDb, FieldValue, docRef) {
           }).catch(() => {});
         }
       }
+
+      for (const cid of collaboratorUids) {
+        if (cid && cid !== locked.ownerUid) {
+          await adminDb.collection('notifications').add({
+            toUid: cid,
+            fromUid: locked.ownerUid,
+            fromUsername: userData.username || 'user',
+            type: 'collab_invite',
+            postId,
+            message: 'invited you to collaborate on a post.',
+            read: false,
+            createdAt: FieldValue.serverTimestamp(),
+          }).catch(() => {});
+        }
+      }
     }
 
     const doneAt = Date.now();
