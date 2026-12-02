@@ -12,12 +12,23 @@ function isRecipientAllowed(targetUser, actorUid, eventType) {
   if (['suspended', 'banned', 'deactivated', 'deleted'].includes(targetUser.status)) return false;
   if (Array.isArray(targetUser.blockedUsers) && targetUser.blockedUsers.includes(actorUid)) return false;
   if (Array.isArray(targetUser.restrictedUsers) && targetUser.restrictedUsers.includes(actorUid)) return false;
+  if (targetUser.notifPush === false || targetUser.pauseAllPush === true) return false;
   if (typeof targetUser.notifPausedUntil === 'number' && targetUser.notifPausedUntil > Date.now()) return false;
+  if (targetUser.quietHoursEnabled) {
+    const h = new Date().getUTCHours(); // 23:00–07:00 IST approx 17:30–01:30 UTC
+    if (h >= 18 || h < 2) return false;
+  }
   if (eventType === 'like' || eventType === 'story_like') return targetUser.notifLikes !== false;
-  if (eventType === 'comment' || eventType === 'reply') return targetUser.notifComments !== false;
+  if (eventType === 'comment') return targetUser.notifComments !== false;
+  if (eventType === 'reply') return targetUser.notifReplies !== false && targetUser.notifComments !== false;
   if (eventType === 'mention' || eventType === 'tag') return targetUser.notifMentions !== false;
-  if (eventType === 'follow' || eventType === 'follow_request') return targetUser.notifFollows !== false;
-  if (eventType === 'dm' || eventType === 'group_dm' || eventType === 'message') return targetUser.notifMessages !== false;
+  if (eventType === 'follow') return targetUser.notifFollows !== false;
+  if (eventType === 'follow_request') return targetUser.notifFollowRequests !== false && targetUser.notifFollows !== false;
+  if (eventType === 'dm' || eventType === 'group_dm' || eventType === 'message') return targetUser.notifDm !== false && targetUser.notifMessages !== false;
+  if (eventType === 'collab_invite' || eventType === 'collab') return targetUser.notifCollab !== false;
+  if (eventType === 'live') return targetUser.notifLive !== false;
+  if (eventType === 'live_schedule') return targetUser.notifLiveSchedule !== false;
+  if (eventType === 'reel') return targetUser.notifReels !== false;
   if (eventType === 'story_reply' || eventType === 'story_reaction') return targetUser.notifStories !== false;
   return true;
 }
