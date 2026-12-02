@@ -1,3 +1,4 @@
+const { AccessToken } = require('livekit-server-sdk');
 const { getAdmin, verifyFirebaseBearer } = require('../lib/firebaseAdmin');
 
 async function writeCallHistory(adminDb, FieldValue, call, finalStatus, durationSeconds) {
@@ -49,6 +50,35 @@ module.exports = async function handler(req, res) {
 
     const { adminDb, FieldValue } = getAdmin();
 
+    if (req.query?.route === 'token' || (!action && callId)) {
+      const apiKey = process.env.LIVEKIT_API_KEY;
+      const apiSecret = process.env.LIVEKIT_API_SECRET;
+      const wsUrl = process.env.LIVEKIT_URL;
+      if (!apiKey || !apiSecret || !wsUrl) return res.status(500).json({ ok: false, error: 'LiveKit not configured.' });
+      const cleanId = String(callId || '').trim();
+      if (!cleanId) return res.status(400).json({ ok: false, error: 'callId is required.' });
+      const [callSnap, meSnap] = await Promise.all([
+        adminDb.collection('dm_calls').doc(cleanId).get(),
+        adminDb.collection('users').doc(uid).get(),
+      ]);
+      if (!callSnap.exists) return res.status(404).json({ ok: false, error: 'Call not found.' });
+      const call = callSnap.data() || {};
+      const me = meSnap.exists ? (meSnap.data() || {}) : {};
+      if (call.callerUid !== uid && call.recipientUid !== uid) return res.status(403).json({ ok: false, error: 'Unauthorized.' });
+      if (!['ringing', 'accepted', 'connected'].includes(call.status)) return res.status(410).json({ ok: false, error: `Call is ${call.status}.` });
+      if (call.status === 'ringing' && call.expiresAtMs && Date.now() > call.expiresAtMs) return res.status(410).json({ ok: false, error: 'Call expired.' });
+      const otherUid = call.callerUid === uid ? call.recipientUid : call.callerUid;
+      const otherSnap = await adminDb.collection('users').doc(otherUid).get();
+      const other = otherSnap.exists ? (otherSnap.data() || {}) : {};
+      if ((me.blockedUsers || []).includes(otherUid) || (other.blockedUsers || []).includes(uid)) {
+        return res.status(403).json({ ok: false, error: 'Call unavailable due to block settings.' });
+      }
+      const roomName = `flevora_dm_call_${cleanId}`;
+      const at = new AccessToken(apiKey, apiSecret, { identity: uid, name: me.username || 'user', ttl: '2h' });
+      at.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true, canPublishData: true });
+      return res.status(200).json({ ok: true, token: await at.toJwt(), wsUrl, roomName });
+    }
+
     if (action === 'start') {
       const cleanTarget = String(targetUid || '').trim();
       const type = callType === 'video' ? 'video' : 'voice';
@@ -94,7 +124,6 @@ module.exports = async function handler(req, res) {
       if (target.isMinor === true && !(isFollower && isFollowing)) {
         return res.status(403).json({ ok: false, error: 'Calls require mutual connection for safety.' });
       }
-
       const now = Date.now();
       const recentCalls = await adminDb.collection('dm_calls')
         .where('status', 'in', ['ringing', 'accepted', 'connected'])
