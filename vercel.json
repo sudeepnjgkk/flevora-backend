@@ -1,13 +1,10 @@
 {
   "version": 2,
+  "rewrites": [
+    { "source": "/api/live-token", "destination": "/api/live-session?route=token" }
+  ],
   "crons": [
-    {
-      "path": "/api/push-dispatcher",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/scheduled-publisher",
-      "schedule": "0 1 * * *"
-    }
+    { "path": "/api/push-dispatcher", "schedule": "0 0 * * *" },
+    { "path": "/api/scheduled-publisher", "schedule": "0 1 * * *" }
   ]
 }
