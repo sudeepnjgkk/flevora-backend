@@ -1,7 +1,8 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/api/live-token", "destination": "/api/live-session?route=token" }
+    { "source": "/api/live-token", "destination": "/api/live-session?route=token" },
+    { "source": "/api/dm-call-token", "destination": "/api/dm-call?route=token" }
   ],
   "crons": [
     { "path": "/api/push-dispatcher", "schedule": "0 0 * * *" },
